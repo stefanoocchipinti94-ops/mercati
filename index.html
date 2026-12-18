@@ -290,6 +290,33 @@
   .posizione .notizie span { color: var(--grafite); font-size: 12.5px; }
   .posizione .motivo { margin: 8px 0 0; color: var(--grafite); font-size: 13.5px; }
 
+  .posizione .pac { margin: 8px 0 0; font-size: 13px; color: var(--grafite); }
+  .piano { background: var(--foglio); border: 1px solid var(--riga); border-left: 4px solid var(--oro, #b8892b); border-radius: 4px; padding: 14px; margin: 0 0 16px; }
+  .piano h3 { margin: 0 0 2px; font-family: var(--serif); font-size: 21px; font-weight: 600; }
+  .piano .tema { margin: 0 0 8px; font-weight: 600; font-size: 15px; }
+  .piano p { margin: 0 0 8px; font-size: 14.5px; }
+  .piano .strumento { border-top: 1px solid var(--riga); padding: 10px 0 4px; }
+  .piano .strumento header { display: flex; align-items: baseline; gap: 10px; }
+  .piano .strumento h4 { margin: 0; font-size: 15.5px; font-weight: 650; flex: 1; }
+  .piano .strumento .importo { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .piano .strumento .sigla { margin: 2px 0 6px; color: var(--grafite); font-size: 12.5px; }
+  .piano dl { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 12px; margin: 0 0 6px; }
+  .piano dt { font-size: 12px; color: var(--grafite); }
+  .piano dd { margin: 0; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+  .piano .ruolo { color: var(--grafite); font-size: 13.5px; }
+  .piano ul.alternative { margin: 6px 0 8px; padding-left: 1.1em; font-size: 13.5px; }
+  .piano .avvertenza { color: var(--grafite); font-size: 12.5px; margin-top: 8px; }
+  .idea details.scheda { margin: 10px 0 0; border-top: 1px solid var(--riga); padding-top: 8px; }
+  .idea details.scheda summary { cursor: pointer; font-weight: 600; color: var(--verde); font-size: 14.5px; }
+  .idea details.scheda h4 { margin: 10px 0 2px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--grafite); font-weight: 650; }
+  .idea details.scheda p, .idea details.scheda li { margin: 0; font-size: 14.5px; line-height: 1.45; }
+  .idea details.scheda ul { margin: 0; padding-left: 1.1em; }
+  .idea .aggiornata { color: var(--grafite); font-size: 12.5px; margin: 6px 0 0; }
+  dialog.chiedi-finestra .righe-quote { display: grid; gap: 10px; max-height: 55vh; overflow: auto; margin: 10px 0; }
+  dialog.chiedi-finestra .riga-quota label { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 3px; }
+  dialog.chiedi-finestra .riga-quota span { display: block; font-size: 12px; color: var(--grafite); margin-bottom: 4px; }
+  dialog.chiedi-finestra input[type="number"], dialog.chiedi-finestra input[type="date"] { width: 100%; padding: 9px 10px; border: 1px solid var(--riga); border-radius: 6px; background: var(--carta); color: var(--inchiostro); font-size: 16px; }
+
   /* ---------------- schede in basso */
   .schede {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
@@ -466,6 +493,17 @@
   <div class="azioni">
     <button class="tasto" type="button" id="invia-chiedi">Apri in Claude</button>
     <button class="tasto secondario" type="button" id="chiudi-chiedi">Annulla</button>
+  </div>
+</dialog>
+
+<dialog class="chiedi-finestra" id="finestra-quote" aria-labelledby="titolo-quote">
+  <h3 id="titolo-quote">Aggiorna le quote</h3>
+  <p class="nota">Copia le quote da Scalable (Depot → posizione → Quantità). Da qui in avanti i PAC si aggiungono da soli. Per uno strumento del piano di liquidità appena comprato, inserisci le quote: diventa una posizione.</p>
+  <div class="riga-quota"><label for="data-quote">Quote al</label><input type="date" id="data-quote"></div>
+  <div class="righe-quote" id="righe-quote"></div>
+  <div class="azioni">
+    <button class="tasto" type="button" id="salva-quote">Salva e aggiorna</button>
+    <button class="tasto secondario" type="button" id="chiudi-quote">Annulla</button>
   </div>
 </dialog>
 
@@ -805,7 +843,8 @@ function disegnaIdee() {
         <div><dt>Convinzione</dt><dd>${testo(i.convinzione || "n.d.")}</dd></div>
       </dl>
       ${avvisi.length ? `<p class="avvisi">${avvisi.map((a) => `<span>${a}</span>`).join("")}</p>` : ""}
-      ${i.ultimo_motivo || i.tesi_iniziale ? `<p class="motivo">${testo(i.ultimo_motivo || i.tesi_iniziale)}</p>` : ""}
+      ${i.ultimo_motivo || i.tesi_iniziale ? `<p class="motivo">${i.ultimo_aggiornamento ? `<strong>${dataBreve(i.ultimo_aggiornamento)}:</strong> ` : ""}${testo(i.ultimo_motivo || i.tesi_iniziale)}</p>` : ""}
+      ${schedaIdea(i.scheda)}
       ${tastoChiedi(`Idea aperta su ${i.nome || i.ticker} (${i.ticker}), segnalata il ${dataBreve(i.segnalata_il)} a ${prezzo(i.prezzo_segnalazione, i.valuta)}, ora ${prezzo(i.prezzo_attuale, i.valuta)} (${variazione(i.perf_pct)}). La tesi regge ancora? Cosa è cambiato dalla segnalazione?`)}
     </article>`;
   }).join("") : `<p class="vuoto">Nessuna idea aperta. Le segnala Claude nel giornaliero quando un titolo supera i filtri e la sua analisi.</p>`;
@@ -831,15 +870,19 @@ function disegnaPortafoglio() {
     $("elenco-portafoglio").innerHTML = `<p class="vuoto">Il portafoglio comparirà con il prossimo aggiornamento dei dati.</p>`;
     return;
   }
+  const pacFatti = (p.pac_stimati || []).map(dataBreve).join(", ");
   $("nota-portafoglio").textContent = `Valori stimati con i prezzi delle ${p.aggiornato}` +
-    (p.quote_al ? `, quote ${p.broker || ""} al ${dataBreve(p.quote_al)}.` : ".");
+    (p.quote_al ? `, quote ${p.broker || ""} al ${dataBreve(p.quote_al)}${p.fonte_quote === "app" ? " (inserite dall'app)" : ""}` : "") +
+    (pacFatti ? `, più il PAC del ${pacFatti} (stima al prezzo di chiusura)` : "") +
+    (p.prossimo_pac ? `. Prossimo PAC: ${dataBreve(p.prossimo_pac)}.` : ".");
   $("testa-portafoglio").innerHTML = `<div class="port-totale">
       <span class="etichetta">Controvalore stimato</span>
       <strong>${euro(p.valore_stimato_eur, 2)}</strong>
       <span class="giorno ${classe(p.var_1g_eur)}">${freccia(p.var_1g_eur)}${variazione(p.var_1g_eur, 2, " €")} (${variazione(p.var_1g_pct)}) oggi</span>
-      <span class="etichetta">PAC mensili: ${euro(p.pac_mensile_totale_eur)}</span>
-      <div>${tastoChiedi("Fammi un check del mio portafoglio: com'è andato oggi, concentrazione per titolo e per tema, eventi in arrivo sulle mie posizioni e cosa terresti d'occhio questa settimana.")}</div>
-    </div>`;
+      <span class="etichetta">PAC mensili: ${euro(p.pac_mensile_totale_eur)}${p.investito_pac_eur ? ` · investiti con i PAC dal ${dataBreve(p.quote_al)}: ${euro(p.investito_pac_eur)}` : ""}</span>
+      <div class="azioni">${tastoChiedi("Fammi un check del mio portafoglio: com'è andato oggi, concentrazione per titolo e per tema, eventi in arrivo sulle mie posizioni e cosa terresti d'occhio questa settimana.")}
+        <button class="chiedi" type="button" id="apri-quote">Aggiorna le quote</button></div>
+    </div>${disegnaPiano()}`;
   const ordinate = posizioni.slice().sort((a, b) => (b.controvalore_eur || 0) - (a.controvalore_eur || 0));
   $("elenco-portafoglio").innerHTML = ordinate.map((r) => {
     const tipo = r.tipo === "etf" ? "ETF" : "Azione";
@@ -861,11 +904,103 @@ function disegnaPortafoglio() {
         <div><dt>Da inizio anno</dt><dd class="${classe(r.var_ytd_pct)}">${variazione(r.var_ytd_pct)}</dd></div>
         <div><dt>Quote</dt><dd>${numero(r.quote, r.quote % 1 ? 4 : 0)}</dd></div>
       </dl>
+      ${r.pac_eseguiti && r.pac_eseguiti.length ? `<p class="pac">Di cui ${numero(r.quote_da_pac, 4)} dal PAC (${r.pac_eseguiti.map((e) => `${dataBreve(e.data)}: ${euro(e.importo_eur)} a ${prezzo(e.prezzo, r.valuta)}`).join("; ")}), stima</p>` : ""}
       ${notizie ? `<ul class="notizie">${notizie}</ul>` : ""}
       ${r.nota ? `<p class="motivo">${testo(r.nota)}</p>` : ""}
       ${tastoChiedi(`${r.nome} (${r.ticker}), nel mio portafoglio: ${prezzo(r.prezzo, r.valuta)}, ${variazione(r.var_1g_pct)} oggi, peso ${r.peso_pct == null ? "n.d." : numero(r.peso_pct, 1) + "%"}${r.pac_mensile_eur ? `, PAC di ${euro(r.pac_mensile_eur)} al mese` : ""}. Cosa sta muovendo il titolo, quali eventi arrivano e che rischi vedi per la mia posizione?`)}
     </article>`;
   }).join("");
+}
+
+function disegnaPiano() {
+  const l = stato.feed && stato.feed.liquidita;
+  if (!l || !l.strumenti || !l.strumenti.length) return "";
+  const righe = l.strumenti.map((s) => `<div class="strumento">
+      <header><h4>${testo(s.nome)}</h4><span class="importo">${euro(s.importo_eur)}</span></header>
+      <p class="sigla">${testo(s.isin || s.ticker)} · ${s.tipo === "etf" ? "ETF" : "Azione"} · ${s.peso_pct == null ? "" : numero(s.peso_pct, 0) + "% del piano"}</p>
+      <dl>
+        <div><dt>Prezzo</dt><dd>${s.dato_disponibile ? prezzo(s.prezzo, s.valuta) : "n.d."}</dd></div>
+        <div><dt>1 mese</dt><dd class="${classe(s.var_1m_pct)}">${variazione(s.var_1m_pct)}</dd></div>
+        <div><dt>Dal max 52 sett.</dt><dd class="${classe(s.da_massimo_52s_pct)}">${variazione(s.da_massimo_52s_pct)}</dd></div>
+        <div><dt>Oggi</dt><dd class="${classe(s.var_1g_pct)}">${variazione(s.var_1g_pct)}</dd></div>
+        <div><dt>3 mesi</dt><dd class="${classe(s.var_3m_pct)}">${variazione(s.var_3m_pct)}</dd></div>
+        <div><dt>Quote indicative</dt><dd>${s.quote_indicative == null ? "n.d." : numero(s.quote_indicative, 3)}</dd></div>
+      </dl>
+      ${s.ruolo ? `<p class="ruolo">${testo(s.ruolo)}</p>` : ""}
+      ${s.costi ? `<p class="ruolo">Costi: ${testo(s.costi)}</p>` : ""}
+    </div>`).join("");
+  const alt = (l.alternative || []).map((a) => `<li><strong>${testo(a.nome)}</strong> (${testo(a.isin || "")}): ${testo(a.nota || "")}</li>`).join("");
+  const elenco = l.strumenti.map((s) => `${s.nome} ${euro(s.importo_eur)}`).join(", ");
+  return `<section class="piano">
+    <h3>Nuova liquidità: ${euro(l.importo_eur)}</h3>
+    <p class="tema">${testo(l.tema || "")}</p>
+    ${l.perche ? `<p>${testo(l.perche)}</p>` : ""}
+    ${righe}
+    ${alt ? `<p class="ruolo" style="margin-top:8px">Alternative valutate:</p><ul class="alternative">${alt}</ul>` : ""}
+    <p class="avvertenza">Ipotesi di lavoro di Claude, rivista ogni mattina nel giornaliero (sezione «Nuova liquidità»). Non è consulenza: la decisione è tua. Prezzi delle ${testo(l.aggiornato || "")}.</p>
+    ${tastoChiedi(`Ho ${euro(l.importo_eur)} di nuova liquidità per il tema «${l.tema || ""}». Piano attuale: ${elenco}. Con i prezzi e le notizie di oggi lo confermi? Entrare tutto subito o in due volte? Cosa cambieresti e perché?`)}
+  </section>`;
+}
+
+function apriQuote() {
+  const p = stato.feed && stato.feed.portafoglio;
+  if (!p) { avviso("Il portafoglio non è ancora disponibile."); return; }
+  if (!stato.token) { avviso("Collega prima il repository nelle impostazioni."); return; }
+  const presenti = new Set((p.posizioni || []).map((r) => r.ticker));
+  const piano = ((stato.feed.liquidita && stato.feed.liquidita.strumenti) || []).filter((s) => !presenti.has(s.ticker));
+  const voci = (p.posizioni || []).map((r) => ({ ticker: r.ticker, nome: r.nome, quote: r.quote, nota: `ora ${numero(r.quote, 4)}` }))
+    .concat(piano.map((s) => ({ ticker: s.ticker, nome: s.nome, quote: "", nota: "dal piano di liquidità: lascia vuoto se non l'hai comprato" })));
+  $("data-quote").value = oggiIso();
+  $("righe-quote").innerHTML = voci.map((v, i) => `<div class="riga-quota">
+      <label for="q${i}">${testo(v.nome)}</label><span>${testo(v.ticker)} · ${testo(v.nota)}</span>
+      <input type="number" inputmode="decimal" step="any" min="0" id="q${i}" data-ticker="${testo(v.ticker)}" value="${v.quote === "" ? "" : Number(v.quote).toFixed(4).replace(/\.?0+$/, "")}">
+    </div>`).join("");
+  const f = $("finestra-quote");
+  if (f.showModal) f.showModal(); else f.setAttribute("open", "");
+}
+
+async function salvaQuote() {
+  const quote = {};
+  for (const campo of $("righe-quote").querySelectorAll("input[data-ticker]")) {
+    const v = campo.value.trim().replace(",", ".");
+    if (v === "") continue;
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < 0) { avviso(`Quote non valide per ${campo.dataset.ticker}.`); return; }
+    quote[campo.dataset.ticker] = n;
+  }
+  const data = $("data-quote").value || oggiIso();
+  const tasto = $("salva-quote");
+  tasto.disabled = true;
+  try {
+    const contenuto = JSON.stringify({ quote_al: data, quote, aggiornato_da: "app", salvato: new Date().toISOString() }, null, 2) + "\n";
+    await scriviFile("data/portafoglio_quote.json", contenuto, `Quote del portafoglio al ${data} (dall'app)`);
+    $("finestra-quote").close();
+    await chiediAggiornamento();
+  } catch (e) {
+    avviso(e.message);
+  } finally {
+    tasto.disabled = false;
+  }
+}
+document.addEventListener("click", (evento) => {
+  if (evento.target.closest("#apri-quote")) apriQuote();
+  if (evento.target.closest("#salva-quote")) salvaQuote();
+  if (evento.target.closest("#chiudi-quote")) $("finestra-quote").close();
+});
+
+function schedaIdea(s) {
+  if (!s) return "";
+  const blocco = (titolo, v) => {
+    if (!v || (Array.isArray(v) && !v.length)) return "";
+    const corpo = Array.isArray(v) ? `<ul>${v.map((x) => `<li>${testo(x)}</li>`).join("")}</ul>` : `<p>${testo(v)}</p>`;
+    return `<h4>${titolo}</h4>${corpo}`;
+  };
+  return `<details class="scheda"><summary>L'argomentazione</summary>
+    ${blocco("In breve", s.in_breve)}${blocco("Perché ora", s.perche_ora)}${blocco("Tesi", s.tesi)}
+    ${blocco("Valutazione", s.valutazione)}${blocco("Catalizzatori", s.catalizzatori)}${blocco("Rischi", s.rischi)}
+    ${blocco("Nel tuo portafoglio", s.nel_portafoglio)}${blocco("Fonti", s.fonti)}
+    ${s.aggiornata ? `<p class="aggiornata">Scheda aggiornata il ${dataBreve(s.aggiornata)}</p>` : ""}
+  </details>`;
 }
 
 /* ------------------------------------------------------------------ chiedi a Claude */

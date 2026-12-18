@@ -1,6 +1,6 @@
 /* Service worker dell'app Mercati: funzionamento offline e notifiche push. */
 
-const VERSIONE = "mercati-1.2.0";
+const VERSIONE = "mercati-1.3.0";
 const GUSCIO = [
   "./",
   "./index.html",
